@@ -73,6 +73,8 @@ export function fixedVersionOf(v: OsvVuln): string | undefined {
 
 // ── Request / outcome contracts ──────────────────────────────────────────────
 export interface ScanRequest {
+  /** What identifies this client, see ./identity. */
+  headers: Record<string, string>
   apiUrl: string
   filename: string
   format?: string
@@ -162,7 +164,7 @@ export async function scanLockfile(req: ScanRequest): Promise<ScanOutcome> {
   if (req.format) url.searchParams.set('format', req.format)
   url.searchParams.set('filename', req.filename)
 
-  const headers: Record<string, string> = { 'Content-Type': 'application/octet-stream' }
+  const headers: Record<string, string> = { ...req.headers, 'Content-Type': 'application/octet-stream' }
   if (req.token) headers['Authorization'] = `Bearer ${req.token}`
 
   const ctrl = new AbortController()

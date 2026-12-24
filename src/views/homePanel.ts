@@ -68,6 +68,12 @@ const SETTINGS: SettingDesc[] = [
     hint: 'Hover a CVE identifier in any file to see its CVSS, its exploitation likelihood and whether it is actively exploited. Only the identifier is looked up, never your code.',
   },
   {
+    key: 'telemetry',
+    label: 'Usage stats',
+    kind: 'boolean',
+    hint: 'Send random install and project ids, the editor, the OS, whether a scan was automatic and the names of the options in use with requests to vuln.mlab.sh. Never file, project or account names. Also off when VS Code telemetry is off or MLAB_TELEMETRY=0 is set.',
+  },
+  {
     key: 'apiUrl',
     label: 'Scan endpoint',
     kind: 'string',
@@ -449,8 +455,10 @@ export class HomePanel {
   </section>
 
   <footer class="muted small">
-    Only the lockfile you choose to scan is uploaded to vuln.mlab.sh, never your source code.
-    No file watcher, no scan on save or startup, no background polling.
+    Only lockfiles are uploaded to vuln.mlab.sh, never your source code. Basic usage stats go along
+    unless you turn them off above.
+    With automatic scans on, a lockfile is rescanned when it changes, once you have accepted the
+    privacy prompt. No scan on startup, no background polling.
   </footer>
   </main>
 

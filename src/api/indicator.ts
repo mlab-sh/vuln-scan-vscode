@@ -119,6 +119,8 @@ export class IndicatorError extends Error {
 }
 
 export interface LookupRequest {
+  /** What identifies this client, see ./identity. */
+  headers: Record<string, string>
   base: string
   kind: IndicatorKind
   value: string
@@ -147,7 +149,7 @@ export async function lookup(req: LookupRequest): Promise<IndicatorReport> {
   let resp: Response
   try {
     resp = await fetch(url, {
-      headers: req.key ? { Authorization: `Bearer ${req.key}` } : {},
+      headers: { ...req.headers, ...(req.key ? { Authorization: `Bearer ${req.key}` } : {}) },
       signal: ctrl.signal,
     })
   } catch (err) {

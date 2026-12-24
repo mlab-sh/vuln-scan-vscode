@@ -252,6 +252,15 @@
           "default": true,
           "markdownDescription": "Offer **Analyze selection** in the editor context menu. Select a URL, IP, email, file hash or MAC address and look it up on the mlab platform; a domain opens its page on mlab.sh instead, where you can start a scan. Only the selected value is sent, never the surrounding file."
         },
+        "mlab.telemetry": {
+          "type": "boolean",
+          "default": true,
+          "tags": [
+            "telemetry",
+            "usesOnlineServices"
+          ],
+          "markdownDescription": "Send usage stats with requests to vuln.mlab.sh: a random install id, a random project id, the editor and its version, the OS, whether a scan was automatic or manual, and the names of the options in use (never their values, and never your token). Never file, project or account names. Also off when VS Code's `#telemetry.telemetryLevel#` is not `all`, or when `MLAB_TELEMETRY=0` is set in the environment."
+        },
         "mlab.apiUrl": {
           "type": "string",
           "default": "https://vuln.mlab.sh/api/v2/scan",
@@ -297,12 +306,17 @@
   "devDependencies": {
     "@types/node": "^20.14.0",
     "@types/vscode": "^1.85.0",
-    "@typescript-eslint/eslint-plugin": "^7.18.0",
-    "@typescript-eslint/parser": "^7.18.0",
+    "@typescript-eslint/eslint-plugin": "^8.73.0",
+    "@typescript-eslint/parser": "^8.73.0",
     "@vscode/vsce": "^4.0.0",
     "esbuild": "^0.28.2",
     "eslint": "^8.57.0",
     "tsx": "^4.19.0",
     "typescript": "^5.5.4"
+  },
+  "overrides": {
+    "@vscode/vsce": {
+      "minimatch": "^11.0.8"
+    }
   }
 }

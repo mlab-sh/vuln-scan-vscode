@@ -1,6 +1,6 @@
 import * as vscode from 'vscode'
 import { homeDir } from './platform'
-import { DEFAULTS, MlabConfig, dropIgnored, parseFlatYaml, validateConfig } from './configCore'
+import { DEFAULTS, MlabConfig, dropIgnored, parseFlatYaml, pickLayer, validateConfig } from './configCore'
 import type { ScanOutcome } from './api/client'
 
 // Layered configuration for mlab.
@@ -103,6 +103,7 @@ const OVERRIDE_TEMPLATE = `# mlab settings for this workspace. Overrides every o
 # severityFloor: any        # any | low | medium | high | critical
 # cveHover: true
 # analyzeSelection: true
+# telemetry: true           # usage stats sent to vuln.mlab.sh
 # timeoutMs: 30000
 # apiUrl: https://vuln.mlab.sh/api/v2/scan
 # platformUrl: https://mlab.sh/api/v1
@@ -169,17 +170,15 @@ export async function load(): Promise<void> {
 
 /** Resolve one key through every layer, reporting which one won. */
 export function resolve<K extends keyof MlabConfig>(key: K): Resolved<K> {
-  if (override[key] !== undefined) return { value: override[key] as MlabConfig[K], layer: 'override-file' }
-
-  const ws = files.workspace
-  if (ws[key] !== undefined) return { value: ws[key] as MlabConfig[K], layer: 'workspace-file' }
-
-  const user = files.user
-  if (user[key] !== undefined) return { value: user[key] as MlabConfig[K], layer: 'user-file' }
-
   const native = vscode.workspace.getConfiguration('mlab').inspect(key)
-  const fromVscode = native?.workspaceValue ?? native?.globalValue
-  if (fromVscode !== undefined) return { value: fromVscode as MlabConfig[K], layer: 'vscode' }
+  const won = pickLayer(key, [
+    { value: override[key], layer: 'override-file' },
+    { value: files.workspace[key], layer: 'workspace-file' },
+    { value: files.user[key], layer: 'user-file' },
+    { value: native?.workspaceValue, layer: 'vscode' },
+    { value: native?.globalValue, layer: 'vscode' },
+  ])
+  if (won) return won as Resolved<K>
 
   return { value: DEFAULTS[key], layer: 'default' }
 }

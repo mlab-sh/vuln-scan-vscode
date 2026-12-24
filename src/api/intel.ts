@@ -7,8 +7,9 @@
 // Three properties make this safe to call on every finding:
 //   - No authentication. The endpoint is public.
 //   - No scan quota.
-//   - Only a CVE identifier is sent. Nothing about the user's code leaves the
-//     machine, so this needs no new privacy consent.
+//   - Only a CVE identifier is sent, plus the headers that name this client
+//     (./identity). Nothing about the user's code leaves the machine, so this
+//     needs no new privacy consent.
 //
 // No `vscode` import, so it stays unit testable like ./client and ../detect.
 
@@ -34,6 +35,8 @@ export interface CveIntel {
 }
 
 export interface IntelRequest {
+  /** What identifies this client, see ./identity. */
+  headers: Record<string, string>
   /** Origin of the mlab instance, e.g. `https://vuln.mlab.sh`. */
   origin: string
   timeoutMs: number
@@ -106,7 +109,7 @@ export async function fetchCve(id: string, req: IntelRequest): Promise<CveIntel 
   }
   const timer = setTimeout(() => ctrl.abort(), req.timeoutMs)
   try {
-    const resp = await fetch(intelUrl(req.origin, id), { signal: ctrl.signal })
+    const resp = await fetch(intelUrl(req.origin, id), { headers: req.headers, signal: ctrl.signal })
     if (!resp.ok) return undefined
     const body = (await resp.json()) as { cves?: unknown }
     return pickExact(id, body?.cves)

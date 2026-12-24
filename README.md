@@ -59,7 +59,7 @@ with a **Cancel** button, then the final report.
   report sorts by that, not by CVSS band alone.
 - **Analyze selection**: highlight a URL, IP, email, file hash or MAC address,
   right-click, and get it looked up. What the value *is* gets worked out on your
-  machine, so only the value itself is sent, and only to the endpoint for that
+  machine, so only the value itself is looked up, and only to the endpoint for that
   type. All five are passive lookups: nothing contacts the indicator itself.
   Works without a key at a reduced quota; with a platform key, the panel shows
   what is left of the quota (only IP lookups spend it, over a rolling 24 hours).
@@ -147,6 +147,8 @@ is reported the same way.
 
 - Only the lockfile you choose to scan is uploaded to `vuln.mlab.sh`. Your source
   code is never sent.
+- Requests say which client made them, and those to `vuln.mlab.sh` carry
+  [usage stats](#usage-stats) unless you turn them off.
 - Nothing is uploaded until you explicitly trigger a scan, and the first scan
   asks for confirmation.
 - The extension declares support for
@@ -154,6 +156,38 @@ is reported the same way.
   in Restricted Mode, scanning is disabled with a clear message.
 - What happens to uploaded data is governed by the
   [mlab privacy policy](https://mlab.sh/legal/privacy).
+
+### Usage stats
+
+Every request the extension makes to the mlab API names the extension and its
+version: `User-Agent: mlab-vscode/<version>`. This is always sent.
+
+Requests to `vuln.mlab.sh` (scans, and the CVE lookups behind the report and the
+hover) also carry one `X-Mlab-Client` header, **on by default**:
+
+| Field | What it is |
+| --- | --- |
+| `iid` | a random id for this install, made on first use and stored by the editor |
+| `pid` | a random id for the open project, made and stored the same way; not derived from its name or path |
+| `host` | the editor (VS Code, Cursor, Windsurf or VSCodium) and the VS Code version it reports |
+| `os` | `darwin`, `linux` or `windows` |
+| `trigger` | `auto` for an automatic rescan, `manual` for anything you started |
+| `opts` | names of the options in use, never their values: `auto-scan`, `cve-hover`, `analyze-selection`, `severity-floor` (when not `any`), and on scans `token` (when one is set, never the token itself) |
+
+No extra request is made for this, and names of files, folders, projects,
+organizations or users are never part of it. These stats are not anonymous:
+`vuln.mlab.sh` also logs your IP address, and a request made with an API token
+belongs to your account. They are never sent to `mlab.sh` lookups or to an
+`mlab.apiUrl` on another host.
+
+Any one of these turns the header off, and no id is created from then on:
+
+- set `mlab.telemetry` to `false`, in the VS Code settings, on the mlab page or in
+  a `.mlab` file. One `false` in any layer wins, so a repository cannot turn it
+  back on for you.
+- set `MLAB_TELEMETRY=0` (or `false`, `off`, `no`) in the environment the editor
+  starts from
+- set VS Code's own `telemetry.telemetryLevel` to anything other than `all`
 
 ## Settings
 
@@ -167,6 +201,8 @@ Settings resolve through five layers, highest priority first:
 3. VS Code settings under `mlab.*`, which is what earlier versions used and which
    keeps working
 4. built in defaults
+
+`mlab.telemetry` is the one exception: `false` in any layer wins.
 
 ### `.mlab/vuln.yml`
 
@@ -205,9 +241,10 @@ the native settings editor stays one click away.
 | `mlab.ignoreVulns` | `[]` | Advisory ids (`CVE-...`, `GHSA-...`) accepted as known risk and hidden everywhere. Best kept in `.mlab/vuln.yml` with a comment saying why. |
 | `mlab.analyzeSelection` | `true` | Offer **Analyze selection** in the editor context menu. |
 | `mlab.platformUrl` | `https://mlab.sh/api/v1` | Platform API base, for indicator lookups. |
-| `mlab.cveHover` | `true` | Show CVSS, EPSS and known-exploited status when you hover a CVE identifier. Only the identifier is looked up. |
+| `mlab.cveHover` | `true` | Show CVSS, EPSS and known-exploited status when you hover a CVE identifier. Only the identifier is looked up, never the surrounding code. |
 | `mlab.apiUrl` | `https://vuln.mlab.sh/api/v2/scan` | Scan endpoint. Override for a self-hosted instance. |
 | `mlab.severityFloor` | `any` | Lowest severity reported as a Warning/Error diagnostic; below it, findings are shown as Information. Tunes severity mapping only, never fails anything. |
+| `mlab.telemetry` | `true` | Send [usage stats](#usage-stats) with requests to vuln.mlab.sh. |
 | `mlab.timeoutMs` | `30000` | Per-request timeout in milliseconds. |
 
 ## Notes and limits

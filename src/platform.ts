@@ -14,3 +14,17 @@ export function homeDir(): string | undefined {
 export async function sha256Hex(body: Uint8Array): Promise<string> {
   return crypto.createHash('sha256').update(body).digest('hex')
 }
+
+export function randomUUID(): string {
+  return crypto.randomUUID()
+}
+
+/** `darwin`, `linux` or `windows`; undefined for anything else. */
+export function osName(): string | undefined {
+  return ({ darwin: 'darwin', linux: 'linux', win32: 'windows' } as Record<string, string>)[process.platform]
+}
+
+/** `MLAB_TELEMETRY` from the environment. */
+export function telemetryEnv(): string | undefined {
+  return process.env.MLAB_TELEMETRY
+}

@@ -2,6 +2,7 @@ import * as vscode from 'vscode'
 import { CveIntel, epssLabel, fetchCve } from '../api/intel'
 import { IntelCache } from '../intelCache'
 import * as config from '../config'
+import { headersFor } from '../identity'
 
 // Hovering a CVE identifier anywhere shows what it actually means: CVSS, how
 // likely it is to be exploited, whether it is being exploited right now, and the
@@ -10,9 +11,10 @@ import * as config from '../config'
 // This works on any file, not just lockfiles: CVE ids turn up in comments,
 // changelogs, tickets pasted into code and dependency notes.
 //
-// Only the identifier is sent, and only for an id the user hovered. Nothing
-// about the surrounding code leaves the machine, which is why this needs no
-// privacy consent of its own. Lookups are cached for a day.
+// Only the identifier is sent, and only for an id the user hovered (plus the
+// headers that name this client). Nothing about the surrounding code leaves the
+// machine, which is why this needs no privacy consent of its own. Lookups are
+// cached for a day.
 
 /** A CVE id, as it appears in text. */
 export const CVE_PATTERN = /CVE-\d{4}-\d{4,7}/i
@@ -48,6 +50,7 @@ export class CveHover implements vscode.HoverProvider {
     const ctrl = new AbortController()
     token.onCancellationRequested(() => ctrl.abort())
     const intel = await fetchCve(id, {
+      headers: headersFor(config.get('apiUrl'), 'manual'),
       origin: new URL(config.get('apiUrl')).origin,
       // Short: a hover that takes five seconds is worse than no hover.
       timeoutMs: 4000,

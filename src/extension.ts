@@ -24,6 +24,8 @@ import { AutoScanner } from './autoscan'
 import { dropGitIgnored } from './gitignore'
 import { LockfileDiagnostics } from './diagnostics'
 import * as config from './config'
+import * as identity from './identity'
+import type { Trigger } from './api/identity'
 import { scanLockfile, ScanError, summarize, ScanOutcome } from './api/client'
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -53,6 +55,7 @@ let intelCache: IntelCache
 
 export async function activate(context: vscode.ExtensionContext): Promise<void> {
   ctx = context
+  identity.init(context)
   // The `.mlab` files are read asynchronously, so load them before anything
   // below asks for a setting.
   await config.load()
@@ -325,6 +328,7 @@ async function performScan(uri: vscode.Uri, opts: ScanOpts): Promise<ScanResult>
     else opts.signal.addEventListener('abort', () => controller.abort(), { once: true })
   }
 
+  const trigger: Trigger = auto ? 'auto' : 'manual'
   const label = auto ? 'auto' : opts.batch ? 'sweep' : 'scan'
   try {
     const token = await ctx.secrets.get(TOKEN_KEY)
@@ -332,6 +336,7 @@ async function performScan(uri: vscode.Uri, opts: ScanOpts): Promise<ScanResult>
     output.appendLine(`[${label}] ${filename} → ${apiUrl}${token ? ' (token)' : ' (anonymous)'}`)
 
     const request = {
+      headers: identity.headersFor(apiUrl, trigger, !!token),
       apiUrl,
       filename,
       format: detectFormat(uri.fsPath),
@@ -354,7 +359,7 @@ async function performScan(uri: vscode.Uri, opts: ScanOpts): Promise<ScanResult>
       outcome = await scanLockfile(request)
     }
 
-    await enrich(outcome, controller.signal)
+    await enrich(outcome, trigger, !!token, controller.signal)
     await cache.put(keyOf(uri), filename, hash, outcome)
     const shown = config.visible(outcome)
     publish(uri, filename, text, shown)
@@ -389,7 +394,7 @@ function sleep(ms: number, signal?: AbortSignal): Promise<boolean> {
  * is slow or unreachable the report is still perfectly usable, so a failure here
  * never fails a scan. Cached ids cost nothing.
  */
-async function enrich(outcome: ScanOutcome, signal?: AbortSignal): Promise<void> {
+async function enrich(outcome: ScanOutcome, trigger: Trigger, hasToken: boolean, signal?: AbortSignal): Promise<void> {
   const ids = outcome.findings.map((f) => f.cve).filter((c) => c.startsWith('CVE-'))
   if (ids.length === 0) return
 
@@ -397,6 +402,7 @@ async function enrich(outcome: ScanOutcome, signal?: AbortSignal): Promise<void>
   if (missing.length > 0) {
     const origin = new URL(config.get('apiUrl')).origin
     const fetched = await fetchMany(missing, {
+      headers: identity.headersFor(origin, trigger, hasToken),
       origin,
       timeoutMs: Math.min(config.get('timeoutMs'), 10000),
       signal,
@@ -546,6 +552,7 @@ async function analyzeSelection(): Promise<void> {
     output.appendLine(`[ioc] ${kindLabel(kind)}: ${value}${key ? ' (key)' : ' (anonymous)'}${quota}`)
 
     const report = await lookup({
+      headers: identity.headersFor(base, 'manual'),
       base,
       kind,
       value,
@@ -695,7 +702,7 @@ async function ensurePrivacyConsent(): Promise<boolean> {
     {
       modal: true,
       detail:
-        'The contents of the selected lockfile are uploaded to vuln.mlab.sh to resolve known CVEs. Only the lockfile is sent, never your source code. Nothing is uploaded until you trigger a scan.',
+        'The contents of the selected lockfile are uploaded to vuln.mlab.sh to resolve known CVEs. Your source code is never sent. Basic usage stats (random ids, editor, OS, names of the options in use) go along unless you turn off the mlab.telemetry setting. Nothing is uploaded until you trigger a scan.',
     },
     scanOnce,
     always,

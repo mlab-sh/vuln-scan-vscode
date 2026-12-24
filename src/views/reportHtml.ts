@@ -226,7 +226,7 @@ export function reportHtml(
    ${stats}
    ${banners.join('')}
    ${table}
-   <footer class="muted small">Only this lockfile was sent to vuln.mlab.sh, never your source code. Nothing is uploaded without your agreement.${DATA_NOTICE}</footer>`
+   <footer class="muted small">Only this lockfile was sent to vuln.mlab.sh, never your source code, with basic usage stats unless you turned them off. Nothing is uploaded without your agreement.${DATA_NOTICE}</footer>`
   return shell(body, opts)
 }
 

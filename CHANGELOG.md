@@ -3,6 +3,31 @@
 All notable changes to this extension are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Added
+
+- **The extension names itself.** Every request to the mlab API now sends
+  `User-Agent: mlab-vscode/<version>`.
+- **Usage stats, on by default.** Requests to vuln.mlab.sh carry an
+  `X-Mlab-Client` header: a random install id, a random project id, the editor and
+  its version, the OS, whether a scan was automatic or manual, and the names of
+  the options in use (never their values). Never a file,
+  project or account name, and never to a self-hosted `mlab.apiUrl`. Turn it off
+  with `mlab.telemetry: false`, `MLAB_TELEMETRY=0`, or VS Code's
+  `telemetry.telemetryLevel`. See *Usage stats* in the README.
+
+### Fixed
+
+- The mlab page said nothing is watched or scanned automatically, although
+  automatic scans are on by default. It now says when a lockfile is rescanned.
+
+### Security
+
+- Development tools only, nothing that ships in the extension: `minimatch`
+  updated to a version without GHSA-g3hv-75wg-m249 and GHSA-c859-jr93-m5j4
+  (`typescript-eslint` 8, and an override for `@vscode/vsce`).
+
 ## [1.4.0] - 2026-11-05
 
 Indicator lookups follow the current mlab platform API. **The built-in domain

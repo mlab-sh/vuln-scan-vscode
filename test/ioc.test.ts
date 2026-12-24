@@ -300,7 +300,7 @@ function stubResponse(status: number, body: unknown, h: Record<string, string> =
 test('a keyed IP lookup carries its quota into the report', async () => {
   const f = stubResponse(200, { org: 'Google' }, { 'x-ratelimit-limit': '10', 'x-ratelimit-remaining': '9' })
   try {
-    const r = await lookup({ base: 'https://mlab.sh/api/v1', kind: 'ip', value: '8.8.8.8', key: 'k', timeoutMs: 1000 })
+    const r = await lookup({ headers: {}, base: 'https://mlab.sh/api/v1', kind: 'ip', value: '8.8.8.8', key: 'k', timeoutMs: 1000 })
     assert.equal(r.quota?.remaining, 9)
     assert.equal(f.calls.length, 1)
     assert.ok(f.calls[0].endsWith('/scan/ip?ip=8.8.8.8'))
@@ -313,7 +313,7 @@ test('a refused lookup reaches the caller as the mapped error', async () => {
   const f = stubResponse(401, { error: 'Unauthorized' })
   try {
     await assert.rejects(
-      lookup({ base: 'https://mlab.sh/api/v1', kind: 'hash', value: 'a'.repeat(64), key: 'old', timeoutMs: 1000 }),
+      lookup({ headers: {}, base: 'https://mlab.sh/api/v1', kind: 'hash', value: 'a'.repeat(64), key: 'old', timeoutMs: 1000 }),
       (e: Error & { kind?: string }) => e.kind === 'auth' && /expired/.test(e.message),
     )
   } finally {

@@ -15,6 +15,8 @@ export interface MlabConfig {
   ignoreGitIgnored: boolean
   cveHover: boolean
   analyzeSelection: boolean
+  /** Send usage stats to vuln.mlab.sh. See `pickLayer`: any layer can turn it off. */
+  telemetry: boolean
   /** Advisory ids (CVE, GHSA, RUSTSEC ...) accepted as known risk and hidden. */
   ignoreVulns: string[]
 }
@@ -28,6 +30,7 @@ export const DEFAULTS: MlabConfig = {
   ignoreGitIgnored: true,
   cveHover: true,
   analyzeSelection: true,
+  telemetry: true,
   ignoreVulns: [],
 }
 
@@ -152,6 +155,19 @@ export function validateConfig(raw: Record<string, unknown>, allowDisable: boole
     }
   }
   return { values, problems }
+}
+
+// ── Layers ───────────────────────────────────────────────────────────────────
+
+/**
+ * The layer that decides `key`, from `layers` ordered highest priority first.
+ *
+ * `telemetry` is the exception: one `false` anywhere wins, so a config file
+ * committed in a repository cannot turn back on what the user turned off.
+ */
+export function pickLayer<T extends { value: unknown }>(key: keyof MlabConfig, layers: T[]): T | undefined {
+  const set = layers.filter((l) => l.value !== undefined)
+  return (key === 'telemetry' ? set.find((l) => l.value === false) : undefined) ?? set[0]
 }
 
 // ── Ignore list ──────────────────────────────────────────────────────────────
