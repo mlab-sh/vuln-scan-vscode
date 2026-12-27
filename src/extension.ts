@@ -131,17 +131,19 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   const register = (id: string, fn: (...args: any[]) => any) =>
     context.subscriptions.push(vscode.commands.registerCommand(id, fn))
 
-  register('mlab.checkLockfile', (resource?: vscode.Uri) => checkLockfile(resource))
+  // The Explorer and editor menus pass a Uri, the sidebar passes its tree node.
+  type Target = vscode.Uri | { key: string }
+  const targetOf = (arg?: Target) => (!arg || arg instanceof vscode.Uri ? arg : uriOf(arg.key))
+
+  register('mlab.checkLockfile', (arg?: Target) => checkLockfile(targetOf(arg)))
   register('mlab.scanWorkspace', () => scanWorkspace())
   register('mlab.rescan', () => rescan())
   register('mlab.clearResults', () => void clearResults())
   register('mlab.setToken', () => setToken())
   register('mlab.clearToken', () => clearToken())
-  register('mlab.showReport', (arg?: vscode.Uri | { resourceUri?: vscode.Uri }) =>
-    showReport(arg instanceof vscode.Uri ? arg : arg?.resourceUri),
-  )
-  register('mlab.openLockfile', (arg?: vscode.Uri | { resourceUri?: vscode.Uri }) => {
-    const uri = arg instanceof vscode.Uri ? arg : arg?.resourceUri
+  register('mlab.showReport', (arg?: Target) => showReport(targetOf(arg)))
+  register('mlab.openLockfile', (arg?: Target) => {
+    const uri = targetOf(arg)
     if (uri) vscode.commands.executeCommand('vscode.open', uri)
   })
   register('mlab.showFinding', (f: Finding, lockfile?: vscode.Uri) =>
@@ -331,8 +333,7 @@ async function performScan(uri: vscode.Uri, opts: ScanOpts): Promise<ScanResult>
   const trigger: Trigger = auto ? 'auto' : 'manual'
   const label = auto ? 'auto' : opts.batch ? 'sweep' : 'scan'
   try {
-    const token = await ctx.secrets.get(TOKEN_KEY)
-    const apiUrl = config.get('apiUrl')
+    const { url: apiUrl, secret: token } = await endpointWithSecret('apiUrl', quiet)
     output.appendLine(`[${label}] ${filename} → ${apiUrl}${token ? ' (token)' : ' (anonymous)'}`)
 
     const request = {
@@ -370,6 +371,31 @@ async function performScan(uri: vscode.Uri, opts: ScanOpts): Promise<ScanResult>
     handleScanError(err, filename, panel, quiet, panelToken)
     return { kind: 'failed', error: err }
   }
+}
+
+const withheld = new Set<string>()
+
+/**
+ * An endpoint with the credential to send there, if any. The only place that
+ * reads a credential for a request, so none can reach an address the repository
+ * chose (see `maySendSecret`). Says so once per session, unless `quiet`.
+ */
+async function endpointWithSecret(
+  key: 'apiUrl' | 'platformUrl',
+  quiet = false,
+): Promise<{ url: string; secret?: string }> {
+  const secret = await ctx.secrets.get(key === 'apiUrl' ? TOKEN_KEY : PLATFORM_KEY)
+  const { url, secretAllowed } = config.endpoint(key)
+  if (!secret || secretAllowed) return { url, secret }
+
+  const what = key === 'apiUrl' ? 'API token' : 'platform key'
+  const message = `your ${what} was not sent to ${url}, because this workspace set that address. If you trust it, set mlab.${key} in your user settings and remove it from the workspace.`
+  output.appendLine(`[secret] ${message}`)
+  if (!quiet && !withheld.has(key)) {
+    withheld.add(key)
+    void vscode.window.showWarningMessage(`mlab: ${message}`)
+  }
+  return { url }
 }
 
 /** Seconds to wait before retrying, when `err` is a cooldown (429): at most a minute. */
@@ -547,13 +573,13 @@ async function analyzeSelection(): Promise<void> {
   panel.loading(kind, value)
 
   try {
-    const key = await ctx.secrets.get(PLATFORM_KEY)
+    const { url, secret: key } = await endpointWithSecret('platformUrl')
     const quota = costsQuota(kind) ? ' (spends one lookup from the quota)' : ''
     output.appendLine(`[ioc] ${kindLabel(kind)}: ${value}${key ? ' (key)' : ' (anonymous)'}${quota}`)
 
     const report = await lookup({
-      headers: identity.headersFor(base, 'manual'),
-      base,
+      headers: identity.headersFor(url, 'manual'),
+      base: url,
       kind,
       value,
       key: key || undefined,

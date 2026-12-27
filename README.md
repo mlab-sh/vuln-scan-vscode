@@ -138,6 +138,13 @@ A token also attaches the scans to your history on vuln.mlab.sh.
 The token is stored **only** in VS Code
 [SecretStorage](https://code.visualstudio.com/api/references/vscode-api#SecretStorage).
 It is never written to your settings, to the workspace, or to disk in plaintext.
+
+The token and the platform key are never sent to a non-mlab address set by the
+workspace (`.mlab/` files or `.vscode/settings.json`), since whoever wrote the
+repository may have chosen it. Requests to such an address go out without them.
+To use them with a self-hosted instance, set `mlab.apiUrl` or `mlab.platformUrl`
+in your user settings and leave it out of the workspace.
+
 Background and batch scans wait out the cooldown (HTTP 429) and retry once. An
 explicit scan shows the server's message (how long to wait, what the next tier
 unlocks) and keeps your previous results. A file over the size limit (HTTP 413)

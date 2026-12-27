@@ -53,6 +53,17 @@ function escapeRe(s: string): string {
  */
 export function locateLine(text: string, name: string, version: string): Hit {
   const lines = text.split(/\r?\n/)
+
+  // package-lock.json keys the installed copy by path (`node_modules/lodash`),
+  // while dependents mention the bare name with a range. Look for the copy first,
+  // or `"lodash": "^4.17.4"` wins over the 4.17.4 that is really installed.
+  const key = `node_modules/${name}"`
+  const copy = lines.findIndex((l, i) => l.includes(key) && nearby(lines, i).includes(`"version": "${version}"`))
+  if (copy !== -1) {
+    const col = lines[copy].indexOf(key) + 'node_modules/'.length
+    return { line: copy, col, endCol: col + name.length }
+  }
+
   const token = new RegExp(`(?:^|[^A-Za-z0-9_.\\-/@])${escapeRe(name)}(?:[^A-Za-z0-9_.\\-]|$)`)
 
   let fallback = -1

@@ -1,6 +1,6 @@
 import * as vscode from 'vscode'
 import { homeDir } from './platform'
-import { DEFAULTS, MlabConfig, dropIgnored, parseFlatYaml, pickLayer, validateConfig } from './configCore'
+import { DEFAULTS, MlabConfig, dropIgnored, maySendSecret, parseFlatYaml, pickLayer, validateConfig } from './configCore'
 import type { ScanOutcome } from './api/client'
 
 // Layered configuration for mlab.
@@ -37,6 +37,8 @@ export type Scope = 'workspace' | 'user'
 export interface Resolved<K extends keyof MlabConfig> {
   value: MlabConfig[K]
   layer: Layer
+  /** Set by a file of the workspace, so possibly by whoever wrote the repository. */
+  fromRepo?: boolean
 }
 
 // ── File locations ───────────────────────────────────────────────────────────
@@ -172,10 +174,10 @@ export async function load(): Promise<void> {
 export function resolve<K extends keyof MlabConfig>(key: K): Resolved<K> {
   const native = vscode.workspace.getConfiguration('mlab').inspect(key)
   const won = pickLayer(key, [
-    { value: override[key], layer: 'override-file' },
-    { value: files.workspace[key], layer: 'workspace-file' },
+    { value: override[key], layer: 'override-file', fromRepo: true },
+    { value: files.workspace[key], layer: 'workspace-file', fromRepo: true },
     { value: files.user[key], layer: 'user-file' },
-    { value: native?.workspaceValue, layer: 'vscode' },
+    { value: native?.workspaceValue, layer: 'vscode', fromRepo: true },
     { value: native?.globalValue, layer: 'vscode' },
   ])
   if (won) return won as Resolved<K>
@@ -191,6 +193,12 @@ export function visible(outcome: ScanOutcome): ScanOutcome {
 /** Convenience for call sites that only need the value. */
 export function get<K extends keyof MlabConfig>(key: K): MlabConfig[K] {
   return resolve(key).value
+}
+
+/** An endpoint, and whether the user's token or key may be sent to it. */
+export function endpoint(key: 'apiUrl' | 'platformUrl'): { url: string; secretAllowed: boolean } {
+  const { value, fromRepo } = resolve(key)
+  return { url: value, secretAllowed: maySendSecret(key, value, fromRepo === true) }
 }
 
 // ── Writing ──────────────────────────────────────────────────────────────────

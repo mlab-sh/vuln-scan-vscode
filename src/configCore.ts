@@ -170,6 +170,15 @@ export function pickLayer<T extends { value: unknown }>(key: keyof MlabConfig, l
   return (key === 'telemetry' ? set.find((l) => l.value === false) : undefined) ?? set[0]
 }
 
+/**
+ * Whether the scan token or platform key may be sent to `url`. An address that
+ * came with the repository only gets one if it is mlab's own: anyone can commit
+ * a config file, and it must not be able to send the user's credentials elsewhere.
+ */
+export function maySendSecret(key: 'apiUrl' | 'platformUrl', url: string, fromRepo: boolean): boolean {
+  return !fromRepo || (isHttpUrl(url) && new URL(url).origin === new URL(DEFAULTS[key]).origin)
+}
+
 // ── Ignore list ──────────────────────────────────────────────────────────────
 
 /**

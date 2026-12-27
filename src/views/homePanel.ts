@@ -500,7 +500,8 @@ export class HomePanel {
     // Checkboxes and selects commit immediately; text and number on blur or Enter.
     if (isBool || el.tagName === 'SELECT') el.addEventListener('change', send);
     else {
-      el.addEventListener('blur', send);
+      // Only when edited: leaving a field untouched must not write it to a file.
+      el.addEventListener('blur', () => { if (el.value !== el.defaultValue) send(); });
       el.addEventListener('keydown', (e) => { if (e.key === 'Enter') el.blur(); });
     }
   });

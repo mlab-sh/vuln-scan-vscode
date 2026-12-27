@@ -3,7 +3,7 @@
 All notable changes to this extension are documented here. The format is based on
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [Unreleased]
+## [1.5.0] - 2026-12-27
 
 ### Added
 
@@ -21,9 +21,21 @@ All notable changes to this extension are documented here. The format is based o
 
 - The mlab page said nothing is watched or scanned automatically, although
   automatic scans are on by default. It now says when a lockfile is rescanned.
+- **The sidebar's menu entries act on the lockfile you clicked.** *See vuln report*
+  used the active editor instead, *Open lockfile* did nothing, and *Check for lock
+  vulnerabilities* failed.
+- **In a `package-lock.json`, a finding is marked on the installed copy**
+  (`node_modules/<name>`), nested copies included, not on the first line that
+  mentions the package.
+- **Leaving a field of the mlab page without editing it no longer writes its value**
+  to your config file.
 
 ### Security
 
+- **A repository can no longer get your credentials.** The API token and the
+  platform key are not sent to a non-mlab address set by the workspace (`.mlab/`
+  files or `.vscode/settings.json`). Self-hosted with a token or key: set
+  `mlab.apiUrl` or `mlab.platformUrl` in your user settings, not in the repository.
 - Development tools only, nothing that ships in the extension: `minimatch`
   updated to a version without GHSA-g3hv-75wg-m249 and GHSA-c859-jr93-m5j4
   (`typescript-eslint` 8, and an override for `@vscode/vsce`).

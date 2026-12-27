@@ -1,0 +1,51 @@
+name: Publish to VS Code Marketplace
+
+# Manual only: publishes whatever version package.json declares on the chosen ref.
+# No token stored: the Marketplace trusts this repository + this file name + the
+# environment below (policy on https://marketplace.visualstudio.com/manage).
+# Renaming any of them breaks publishing until the policy is updated.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run test
+      - run: npx --no-install vsce package --no-dependencies -o vuln-scan.vsix
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vsix
+          path: vuln-scan.vsix
+          if-no-files-found: error
+
+  # Separate job so that only vsce, not the build and test tooling, can request
+  # the publishing identity.
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: vs-marketplace
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts
+      - uses: actions/download-artifact@v4
+        with:
+          name: vsix
+      - run: npx --no-install vsce publish --oidc --packagePath vuln-scan.vsix

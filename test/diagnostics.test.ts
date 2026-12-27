@@ -78,13 +78,25 @@ test('the version wins over an earlier bare mention, across nearby lines', () =>
   assert.equal(hit.line, 3, 'should prefer the block that carries the version')
 })
 
-test('locates a package in package-lock.json on the line carrying its version', () => {
+test('locates a package in package-lock.json on its installed copy', () => {
   const text = fixture('package-lock.json')
   const hit = locateLine(text, 'lodash', '4.17.11')
   const line = text.split('\n')[hit.line]
-  assert.ok(line.includes('lodash'), `expected a lodash line, got: ${line}`)
-  assert.ok(line.includes('4.17.11'), `expected the version on the same line, got: ${line}`)
+  assert.equal(line.trim(), '"node_modules/lodash": {')
   assert.equal(line.slice(hit.col, hit.endCol), 'lodash')
+})
+
+test('in a package-lock.json, prefers the installed copy over a range naming the same version', () => {
+  const copy = (path: string, version: string) => [`    "${path}": {`, `      "version": "${version}",`, '    },']
+  const text = [
+    '    "lodash": "^4.17.4",',
+    ...copy('node_modules/@babel/lodash', '4.17.4'),
+    ...copy('node_modules/lodash', '4.17.4'),
+    ...copy('node_modules/x/node_modules/lodash', '3.0.0'),
+  ].join('\n')
+  assert.deepEqual(locateLine(text, 'lodash', '4.17.4'), { line: 4, col: 18, endCol: 24 })
+  assert.equal(locateLine(text, 'lodash', '3.0.0').line, 7)
+  assert.equal(locateLine(text, '@babel/lodash', '4.17.4').line, 1)
 })
 
 test('matches the name as a whole token, not as a substring', () => {

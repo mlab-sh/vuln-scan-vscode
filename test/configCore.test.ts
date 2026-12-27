@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { parseFlatYaml, validateConfig, dropIgnored } from '../src/configCore'
+import { DEFAULTS, parseFlatYaml, validateConfig, dropIgnored, maySendSecret } from '../src/configCore'
 import type { ScanOutcome } from '../src/api/client'
 
 test('parses the scalars and lists a vuln.yml uses', () => {
@@ -66,4 +66,20 @@ test('dropIgnored matches ids and aliases, case insensitive', () => {
     ['CVE-3'],
   )
   assert.equal(dropIgnored(outcome, []), outcome)
+})
+
+test('credentials never go to an address the repository chose, unless it is mlab', () => {
+  for (const key of ['apiUrl', 'platformUrl'] as const) {
+    assert.equal(maySendSecret(key, DEFAULTS[key], true), true)
+    assert.equal(maySendSecret(key, 'https://scan.internal/api', false), true, 'the user chose it')
+    for (const url of [
+      'https://evil.example/api',
+      DEFAULTS[key].replace('https:', 'http:'),
+      DEFAULTS[key].replace('mlab.sh', 'mlab.sh.evil.example'),
+      DEFAULTS[key].replace('https://', 'https://mlab.sh@evil.example/'),
+      'not a url',
+    ]) {
+      assert.equal(maySendSecret(key, url, true), false, url)
+    }
+  }
 })
